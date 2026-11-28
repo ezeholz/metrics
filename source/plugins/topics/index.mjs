@@ -1,15 +1,15 @@
 //Setup
-export default async function({login, data, imports, q, account}, {enabled = false} = {}) {
+export default async function({login, data, imports, q, account}, {enabled = false, extras = false} = {}) {
   //Plugin execution
   try {
     //Check if plugin is enabled and requirements are met
-    if ((!enabled) || (!q.topics))
+    if ((!q.topics) || (!imports.metadata.plugins.topics.enabled(enabled, {extras})))
       return null
 
     //Load inputs
     let {sort, mode, limit} = imports.metadata.plugins.topics.inputs({data, account, q})
     const type = {starred: "labels", labels: "labels", mastered: "icons", icons: "icons"}[mode]
-    const shuffle = (sort === "random")
+    const shuffle = sort === "random"
 
     //Start puppeteer and navigate to topics
     console.debug(`metrics/compute/${login}/plugins > topics > searching starred topics`)
@@ -32,6 +32,7 @@ export default async function({login, data, imports, q, account}, {enabled = fal
           name: li.querySelector(".f3").innerText,
           description: li.querySelector(".f5").innerText,
           icon: li.querySelector("img")?.src ?? null,
+          url: li.querySelector("a")?.href ?? null,
         }))
       )
       console.debug(`metrics/compute/${login}/plugins > topics > extracted ${starred.length} starred topics`)
@@ -74,14 +75,10 @@ export default async function({login, data, imports, q, account}, {enabled = fal
       topic.description = imports.htmlescape(topic.description)
     }
 
-    //Filter topics with icon (icons)
-    if (type === "icons") {
-      console.debug(`metrics/compute/${login}/plugins > topics > filtering topics with icon`)
-      topics = topics.filter(({icon}) => icon)
-    }
-
     //Limit topics (icons)
     if ((type === "icons") && (limit > 0)) {
+      console.debug(`metrics/compute/${login}/plugins > topics > filtering topics with icon`)
+      topics = topics.filter(({icon}) => icon)
       console.debug(`metrics/compute/${login}/plugins > topics > keeping only ${limit} topics`)
       topics.splice(limit)
     }
@@ -91,8 +88,6 @@ export default async function({login, data, imports, q, account}, {enabled = fal
   }
   //Handle errors
   catch (error) {
-    if (error.error?.message)
-      throw error
-    throw {error: {message: "An error occured", instance: error}}
+    throw imports.format.error(error)
   }
 }

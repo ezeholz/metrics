@@ -1,14 +1,13 @@
 //Setup
-export default async function({login, data, imports, q, queries, account}, {enabled = false} = {}) {
+export default async function({login, data, imports, q, queries, account}, {enabled = false, extras = false} = {}) {
   //Plugin execution
   try {
     //Check if plugin is enabled and requirements are met
-    if ((!enabled) || (!q.posts))
+    if ((!q.posts) || (!imports.metadata.plugins.posts.enabled(enabled, {extras})))
       return null
 
     //Load inputs
     let {source, descriptions, covers, limit, user} = imports.metadata.plugins.posts.inputs({data, account, q})
-
     //Retrieve posts
     console.debug(`metrics/compute/${login}/plugins > posts > processing with source ${source}`)
     let posts = null
@@ -16,6 +15,7 @@ export default async function({login, data, imports, q, queries, account}, {enab
     switch (source) {
       //Dev.to
       case "dev.to": {
+        user = user.toLowerCase()
         console.debug(`metrics/compute/${login}/plugins > posts > querying api`)
         posts = (await imports.axios.get(`https://dev.to/api/articles?username=${user}&state=fresh`)).data.map(({title, description, published_at: date, cover_image: image, url: link}) => ({title, description, date, image, link}))
         link = `https://dev.to/${user}`
@@ -51,12 +51,10 @@ export default async function({login, data, imports, q, queries, account}, {enab
     }
 
     //Unhandled error
-    throw {error: {message: "An error occured (could not retrieve posts)"}}
+    throw {error: {message: "Failed to retrieve posts"}}
   }
   //Handle errors
   catch (error) {
-    if (error.error?.message)
-      throw error
-    throw {error: {message: "An error occured", instance: error}}
+    throw imports.format.error(error)
   }
 }
